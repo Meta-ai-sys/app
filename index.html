@@ -10,7 +10,7 @@
 var CONFIG = {
   SUPABASE_URL: "https://bfsamqydkzvlqoxhidmv.supabase.co",
   SUPABASE_KEY: "sb_publishable_uMgsH9oVJOhb6IAcXnFe6Q_k6bdPIHt",
-  CONTACT_EMAIL: "contact.thesiscentral+meta@gmail.com",   /* sent to PubMed/OpenAlex as polite contact */
+  CONTACT_EMAIL: "contact.thesiscentral+meta@gmail.com",   /* sent to PubMed and Europe PMC as polite contact */
   APP_NAME: "Name of App"
 };
 /* ===================================================================== */
@@ -104,7 +104,7 @@ var CONFIG = {
 
 <footer>
   <div class="wrap">
-    <p>Bibliographic data from public APIs: NCBI PubMed E-utilities, Europe PMC, OpenAlex (CC0) and Crossref. Only metadata and abstracts are stored; no full-text PDFs are stored or shared.</p>
+    <p>Bibliographic data from public APIs: NCBI PubMed E-utilities and Europe PMC. Only metadata and abstracts are stored; no full-text PDFs are stored or shared.</p>
     <p>Reporting follows PRISMA 2020 (Page et al., BMJ 2021; CC BY 4.0). Built with open-source software.</p>
   </div>
 </footer>
@@ -284,7 +284,17 @@ var Parsers = (function () {
       external_id: String(w.id || "").replace("https://openalex.org/", "") });
   }
 
-  return { parseRIS: parseRIS, parseNBIB: parseNBIB, parseCSV: parseCSV, detect: detect, fromPubmedXml: fromPubmedXml, fromOpenAlex: fromOpenAlex, normDoi: normDoi, invertedToText: invertedToText };
+  /* ---------- Europe PMC (resultType=core) ---------- */
+  function stripTags(s) { return String(s || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'"); }
+  function fromEuropePMC(r) {
+    var j = r.journalInfo && r.journalInfo.journal ? (r.journalInfo.journal.title || r.journalInfo.journal.medlineAbbreviation) : "";
+    if (!j && r.source === "PPR") j = (r.bookOrReportDetails && r.bookOrReportDetails.publisher) || "Preprint";
+    var au = String(r.authorString || "").replace(/\.$/, "").split(/,\s*/).filter(Boolean).join("; ");
+    return rec({ title: stripTags(r.title).replace(/\s+\.$/, "."), authors: au, journal: j, year: +r.pubYear || null,
+      abstract: stripTags(r.abstractText), doi: r.doi || "", pmid: r.pmid || "", external_id: (r.source || "") + ":" + (r.id || "") });
+  }
+
+  return { fromEuropePMC: fromEuropePMC, parseRIS: parseRIS, parseNBIB: parseNBIB, parseCSV: parseCSV, detect: detect, fromPubmedXml: fromPubmedXml, fromOpenAlex: fromOpenAlex, normDoi: normDoi, invertedToText: invertedToText };
 })();
 
 
@@ -486,7 +496,13 @@ var Parsers = (function () {
   /* ---------- Search ---------- */
   var EU = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
   function euParams() { return "&tool=" + encodeURIComponent(CONFIG.APP_NAME.replace(/\s+/g, "")) + "&email=" + encodeURIComponent(CONFIG.CONTACT_EMAIL); }
-  async function getJSON(url) { var r = await fetch(url); if (!r.ok) throw new Error("Search service replied " + r.status + ". Try again in a minute."); return r.json(); }
+  async function getJSON(url) {
+    var r = await fetch(url);
+    if (r.status === 401 || r.status === 403) throw new Error("The search service refused the request (" + r.status + "). Try again in a minute.");
+    if (r.status === 429) throw new Error("Daily search allowance used up (429). Try again tomorrow, or reduce “Fetch up to”.");
+    if (!r.ok) throw new Error("Search service replied " + r.status + ". Try again in a minute.");
+    return r.json();
+  }
   async function pubmedSearch(q, max, prog) {
     var s = await getJSON(EU + "esearch.fcgi?db=pubmed&retmode=json&retmax=" + max + "&term=" + encodeURIComponent(q) + euParams());
     var ids = (s.esearchresult && s.esearchresult.idlist) || [], count = +((s.esearchresult && s.esearchresult.count) || 0), out = [];
@@ -499,19 +515,20 @@ var Parsers = (function () {
     }
     return { count: count, records: out };
   }
-  async function openalexSearch(q, max, prog) {
+  async function europepmcSearch(q, max, prog) {
     var out = [], cursor = "*", count = 0;
-    var sel = "id,doi,title,display_name,publication_year,ids,authorships,primary_location,abstract_inverted_index";
-    while (cursor && out.length < max) {
-      var per = Math.min(200, max - out.length);
-      var j = await getJSON("https://api.openalex.org/works?search=" + encodeURIComponent(q) + "&per-page=" + per + "&cursor=" + encodeURIComponent(cursor) + "&select=" + sel + "&mailto=" + encodeURIComponent(CONFIG.CONTACT_EMAIL));
-      count = (j.meta && j.meta.count) || 0;
-      out = out.concat((j.results || []).map(Parsers.fromOpenAlex).filter(function (r) { return r.title; }));
-      cursor = j.meta && j.meta.next_cursor; prog(Math.min(1, out.length / Math.min(max, count || 1)));
-      if (!(j.results || []).length) break;
-      await sleep(150);
+    while (out.length < max) {
+      var per = Math.min(1000, max - out.length);
+      var j = await getJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=" + per + "&cursorMark=" + encodeURIComponent(cursor) +
+        "&query=" + encodeURIComponent(q) + "&email=" + encodeURIComponent(CONFIG.CONTACT_EMAIL));
+      count = +j.hitCount || 0;
+      var res = (j.resultList && j.resultList.result) || [];
+      out = out.concat(res.map(Parsers.fromEuropePMC).filter(function (r) { return r.title; }));
+      prog(Math.min(1, out.length / Math.min(max, count || 1)));
+      if (!res.length || out.length >= count || !j.nextCursorMark || j.nextCursorMark === cursor) break;
+      cursor = j.nextCursorMark; await sleep(200);
     }
-    return { count: count, records: out };
+    return { count: count, records: out.slice(0, max) };
   }
 
   function paneSearch(p) {
@@ -519,33 +536,33 @@ var Parsers = (function () {
       '<div class="row"><div class="grow"><label class="f" for="sq">Search query</label><input type="search" id="sq" placeholder=\'e.g. (statin* OR atorvastatin OR rosuvastatin) AND "contrast-induced nephropathy"\'></div>' +
       '<div><label class="f" for="smax">Fetch up to</label><select id="smax"><option>200</option><option selected>1000</option><option>2000</option><option>5000</option></select></div>' +
       '<div><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="s_pm" checked> PubMed</label></div>' +
-      '<div><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="s_oa" checked> OpenAlex</label></div>' +
+      '<div><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="s_ep" checked> Europe PMC</label></div>' +
       '<button class="btn pri" id="sgo">Search</button></div>' +
-      '<p class="note">PubMed accepts its full syntax (Boolean, MeSH terms, field tags such as [tiab]). OpenAlex uses plain keywords. Each database is searched separately and kept as its own entry in the search log (PRISMA-S).</p>' +
+      '<p class="note">PubMed accepts its full syntax (Boolean, MeSH terms, field tags such as [tiab]). Europe PMC uses its own syntax (plain keywords and AND/OR work in both); it adds preprints, theses and journals not indexed in PubMed. For Google Scholar, export results as RIS and use <b>Import file</b>. Each database is searched separately and kept as its own entry in the search log (PRISMA-S).</p>' +
       '<div id="sout"></div></div>';
     var go = $("#sgo");
     $("#sq").addEventListener("keydown", function (e) { if (e.key === "Enter") go.click(); });
     go.addEventListener("click", async function () {
       var q = $("#sq").value.trim(), max = +$("#smax").value, out = $("#sout");
       if (!q) return toast("Type a search query first.", "warn");
-      var srcs = []; if ($("#s_pm").checked) srcs.push("pubmed"); if ($("#s_oa").checked) srcs.push("openalex");
+      var srcs = []; if ($("#s_pm").checked) srcs.push("pubmed"); if ($("#s_ep").checked) srcs.push("europepmc");
       if (!srcs.length) return toast("Tick at least one database.", "warn");
       go.disabled = true; out.innerHTML = "";
       var results = {};
       for (var i = 0; i < srcs.length; i++) {
         var s = srcs[i], box = document.createElement("div");
-        box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "OpenAlex") + ' <span class="note">searching…</span></h3><div class="progress"><div></div></div>';
+        box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "Europe PMC") + ' <span class="note">searching…</span></h3><div class="progress"><div></div></div>';
         out.appendChild(box);
         var bar = $(".progress > div", box), prog = function (f) { bar.style.width = (f * 100).toFixed(0) + "%"; };
         try {
-          var res = s === "pubmed" ? await pubmedSearch(q, max, prog) : await openalexSearch(q, max, prog);
+          var res = s === "pubmed" ? await pubmedSearch(q, max, prog) : await europepmcSearch(q, max, prog);
           results[s] = res; prog(1);
-          box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "OpenAlex") + ': ' + res.count.toLocaleString("en-IN") + ' results, ' + res.records.length.toLocaleString("en-IN") + " fetched</h3>" +
+          box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "Europe PMC") + ': ' + res.count.toLocaleString("en-IN") + ' results, ' + res.records.length.toLocaleString("en-IN") + " fetched</h3>" +
             (res.count > res.records.length ? '<div class="msg warn">Only the first ' + res.records.length.toLocaleString("en-IN") + " of " + res.count.toLocaleString("en-IN") + " were fetched. Narrow the query or raise “Fetch up to”, so that no eligible study is missed.</div>" : "") +
             '<div class="res">' + res.records.slice(0, 25).map(function (r) { return '<div class="r"><b>' + esc(r.title) + '</b><span class="note">' + esc([r.authors.split("; ").slice(0, 3).join(", "), r.journal, r.year].filter(Boolean).join(" · ")) + "</span></div>"; }).join("") +
             (res.records.length > 25 ? '<div class="r note">… and ' + (res.records.length - 25).toLocaleString("en-IN") + " more</div>" : "") + "</div>" +
             '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-imp="' + s + '"' + (res.records.length ? "" : " disabled") + ">Import " + res.records.length.toLocaleString("en-IN") + " records into this review</button></div>";
-        } catch (e) { box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "OpenAlex") + '</h3><div class="msg bad">' + esc(errText(e)) + "</div>"; }
+        } catch (e) { box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "Europe PMC") + '</h3><div class="msg bad">' + esc(errText(e)) + "</div>"; }
       }
       go.disabled = false;
       $$("[data-imp]", out).forEach(function (b) {
@@ -553,7 +570,7 @@ var Parsers = (function () {
           var s = b.dataset.imp, res = results[s]; b.disabled = true; b.textContent = "Importing…";
           try {
             var n = await saveRecords(s, q, res.count, res.records, { fetched: res.records.length }, function (f) { b.textContent = "Importing… " + Math.round(f * 100) + "%"; });
-            b.textContent = "Imported ✓"; toast(n.toLocaleString("en-IN") + " records imported from " + (s === "pubmed" ? "PubMed" : "OpenAlex") + ".");
+            b.textContent = "Imported ✓"; toast(n.toLocaleString("en-IN") + " records imported from " + (s === "pubmed" ? "PubMed" : "Europe PMC") + ".");
           } catch (e) { b.disabled = false; b.textContent = "Retry import"; toast(errText(e), "bad"); }
         });
       });
