@@ -9,7 +9,7 @@
 /* ======== SETTINGS: paste your Supabase publishable key below ======== */
 var CONFIG = {
   SUPABASE_URL: "https://bfsamqydkzvlqoxhidmv.supabase.co",
-  SUPABASE_KEY: "sb_publishable_uMgsH9oVJOhb6IAcXnFe6Q_k6bdPIHt",
+  SUPABASE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJmc2FtcXlka3p2bHFveGhpZG12Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0Nzk4MjgsImV4cCI6MjExMjA1NTgyOH0.4_UN3kkuCipH7eIe-nf4B2POlq8N2nESoiJau2TLcbE",
   CONTACT_EMAIL: "contact.thesiscentral+meta@gmail.com",   /* sent to PubMed and Europe PMC as polite contact */
   APP_NAME: "Name of App"
 };
@@ -85,6 +85,22 @@ var CONFIG = {
   #toast .msg{box-shadow:0 4px 14px rgba(15,23,42,.12);margin:0}
   footer{border-top:1px solid var(--line);background:#fff;color:var(--muted);font-size:12px;padding:14px 0}
   footer p{margin:3px 0}
+  .pair{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:#fff}
+  .pair-why{margin-bottom:6px}.pc b{display:block;margin:2px 0}
+  .scr{border:1px solid var(--line);border-radius:8px;padding:16px 18px;background:#fff}
+  .stitle{font-size:17px;margin:0 0 6px;line-height:1.4}
+  .abs{margin-top:12px;line-height:1.65;white-space:pre-line;max-height:420px;overflow:auto}
+  mark{padding:0 2px;border-radius:3px;color:inherit}
+  mark.kP{background:#dbeafe}mark.kI{background:#ccfbf1}mark.kC{background:#ede9fe}mark.kO{background:#fef3c7}
+  .legend mark{font-size:12px;padding:1px 6px}
+  .vote{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .vote .btn{padding:10px 22px;font-size:14px}
+  .btn.inc{background:#15803d;border-color:#15803d;color:#fff}.btn.inc:hover{background:#166534;color:#fff}
+  .btn.exc{background:#b91c1c;border-color:#b91c1c;color:#fff}.btn.exc:hover{background:#991b1b;color:#fff}
+  .reasons{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;padding:12px;border:1px solid #fecaca;background:var(--badbg);border-radius:8px}
+  kbd{font:11px ui-monospace,Consolas,monospace;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff;color:var(--ink)}
+  .btn kbd{margin-left:4px}
+  details summary{cursor:pointer;margin-top:6px}
   .hidden{display:none!important}
 </style>
 </head>
@@ -419,12 +435,17 @@ var Parsers = (function () {
   }
 
   /* ================= REVIEW WORKSPACE ================= */
-  var STAGES = [["protocol", "Protocol & Search"], ["screen", "Deduplicate & Screen"], ["extract", "Data Extraction"], ["stats", "Meta-Analysis Stats"], ["prisma", "PRISMA & Export"]];
+  var STAGES = [["protocol", "Protocol & Search"], ["dedup", "Deduplicate & Screen"], ["extract", "Data Extraction"], ["stats", "Meta-Analysis Stats"], ["prisma", "PRISMA & Export"]];
+  var STAGE_TABS = [
+    [["protocol", "Protocol (PICO)"], ["search", "Search databases"], ["import", "Import file"], ["records", "Records & search log"], ["team", "Team"]],
+    [["dedup", "Duplicates"], ["ta", "Title & abstract screening"], ["ft", "Full-text screening"], ["conflicts", "Conflicts & progress"]]
+  ];
+  var BUILT = 2;
   function renderStepper(active) {
     var nav = $("#stepper"); nav.classList.remove("hidden");
     nav.innerHTML = STAGES.map(function (s, i) {
-      var on = i === active, ready = i === 0;
-      return (ready ? '<a class="step' + (on ? " on" : "") + '" href="#/review/' + CUR.review.id + '/protocol"' + (on ? ' aria-current="step"' : "") + ">" : '<div class="step" title="Coming in the next build step">') +
+      var on = i === active, ready = i < BUILT;
+      return (ready ? '<a class="step' + (on ? " on" : " ready") + '" href="#/review/' + CUR.review.id + "/" + s[0] + '"' + (on ? ' aria-current="step"' : "") + ">" : '<div class="step" title="Coming in a later build step">') +
         '<span class="n">' + (i + 1) + "</span>" + s[1] + (ready ? "</a>" : "</div>");
     }).join("");
   }
@@ -437,13 +458,18 @@ var Parsers = (function () {
       var m = await sb.from("review_members").select("role").eq("review_id", id).eq("user_id", ME.id).maybeSingle();
       CUR = { review: r.data, role: m.data ? m.data.role : null };
     }
-    renderStepper(0);
-    var tabs = [["protocol", "Protocol (PICO)"], ["search", "Search databases"], ["import", "Import file"], ["records", "Records & search log"], ["team", "Team"]];
-    if (!tabs.some(function (t) { return t[0] === tab; })) tab = "protocol";
+    var stage = 0;
+    STAGE_TABS.forEach(function (ts, i) { if (ts.some(function (t) { return t[0] === tab; })) stage = i; });
+    var tabs = STAGE_TABS[stage];
+    if (!tabs.some(function (t) { return t[0] === tab; })) tab = tabs[0][0];
+    renderStepper(stage);
+    if (screenKeys) { document.removeEventListener("keydown", screenKeys); screenKeys = null; }
     view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div><a href="#/reviews" class="note">← My reviews</a><h2 style="margin:4px 0 0;font-size:20px">' + esc(CUR.review.title) + '</h2></div><span class="pill ' + (CUR.role === "lead" ? "acc" : "") + '">You are ' + (CUR.role === "lead" ? "Lead" : "Reviewer") + "</span></div>" +
       '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (t[0] === tab ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>"; }).join("") + '</div><div id="pane"></div>';
-    $$(".tab").forEach(function (b) { b.addEventListener("click", function () { location.hash = "#/review/" + id + "/" + b.dataset.tab; }); });
-    ({ protocol: paneProtocol, search: paneSearch, import: paneImport, records: paneRecords, team: paneTeam })[tab]($("#pane"));
+    $$(".tab").forEach(function (b) { b.addEventListener("click", function () { var h = "#/review/" + id + "/" + b.dataset.tab; if (location.hash === h) route(); else location.hash = h; }); });
+    var P = { protocol: paneProtocol, search: paneSearch, import: paneImport, records: paneRecords, team: paneTeam,
+      dedup: paneDedup, ta: function (p) { paneScreen(p, "title_abstract"); }, ft: function (p) { paneScreen(p, "full_text"); }, conflicts: paneConflicts };
+    P[tab]($("#pane"));
   }
 
   /* ---------- Protocol ---------- */
@@ -630,7 +656,7 @@ var Parsers = (function () {
     var lead = CUR.role === "lead";
     var h = '<div class="card"><h2>Records identified</h2><div class="kpis"><div class="kpi"><div class="v">' + (tot.count || 0).toLocaleString("en-IN") + '</div><div class="k">Total records</div></div>' +
       Object.keys(bySrc).map(function (s) { return '<div class="kpi"><div class="v">' + bySrc[s].toLocaleString("en-IN") + '</div><div class="k">' + esc(SRC[s] || s) + "</div></div>"; }).join("") + "</div>" +
-      '<p class="note">Duplicates are found and removed in Stage 2 (Deduplicate &amp; Screen).</p></div>';
+      '<p class="note">Next: find and remove duplicates in <a href="#/review/' + id + '/dedup">Stage 2</a>.</p></div>';
     h += '<div class="card"><h2>Search log (PRISMA-S)</h2>' + (runs.data.length ? '<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Source</th><th>Query / file</th><th>Results</th><th>Imported</th>' + (lead ? "<th></th>" : "") + "</tr></thead><tbody>" +
       runs.data.map(function (r) { return "<tr><td>" + fmtDate(r.run_at) + "</td><td>" + esc(SRC[r.source_db] || r.source_db) + "</td><td>" + esc(r.query_text || "") + "</td><td>" + (r.hits == null ? "–" : r.hits.toLocaleString("en-IN")) + "</td><td>" + r.imported.toLocaleString("en-IN") + "</td>" +
         (lead ? '<td><button class="btn sm danger" data-del="' + r.id + '">Remove</button></td>' : "") + "</tr>"; }).join("") + "</tbody></table></div>" : '<p class="note">No searches or imports yet.</p>') + "</div>";
@@ -689,6 +715,292 @@ var Parsers = (function () {
       $("#leave").addEventListener("click", async function () { if (!confirm("Leave this review? You will need a new invitation to rejoin.")) return; var r = await sb.from("review_members").delete().eq("review_id", id).eq("user_id", ME.id); if (r.error) return toast(errText(r.error), "bad"); CUR = { review: null, role: null }; location.hash = "#/reviews"; });
     }
   }
+
+  /* ================= STAGE 2: DUPLICATES, SCREENING, CONFLICTS ================= */
+  async function fetchAll(make) {
+    var out = [], from = 0, PAGE = 1000;
+    for (;;) {
+      var r = await make().range(from, from + PAGE - 1);
+      if (r.error) throw r.error;
+      out = out.concat(r.data);
+      if (r.data.length < PAGE) break;
+      from += PAGE;
+    }
+    return out;
+  }
+  async function fetchByIds(table, cols, ids) {
+    var out = [];
+    for (var i = 0; i < ids.length; i += 100) {
+      var r = await sb.from(table).select(cols).in("id", ids.slice(i, i + 100));
+      if (r.error) throw r.error;
+      out = out.concat(r.data);
+    }
+    return out;
+  }
+  function meta(c) { return esc([(c.authors || "").split("; ").slice(0, 3).join(", ") + ((c.authors || "").split("; ").length > 3 ? " et al." : ""), c.journal, c.year].filter(Boolean).join(" · ")); }
+  function ids(c) { return esc([c.pmid ? "PMID " + c.pmid : "", c.doi ? "DOI " + c.doi : "", SRC[c.source_db] || c.source_db].filter(Boolean).join(" · ")); }
+
+  /* ---------- Duplicates ---------- */
+  async function paneDedup(p) {
+    p.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
+    var rid = CUR.review.id, sus, conf, total;
+    try {
+      total = await sb.from("citations").select("id", { count: "exact", head: true }).eq("review_id", rid);
+      sus = await fetchAll(function () { return sb.from("citations").select("id, title, authors, journal, year, doi, pmid, source_db, suspected_of").eq("review_id", rid).eq("is_duplicate", false).not("suspected_of", "is", null).order("created_at"); });
+      conf = await fetchAll(function () { return sb.from("citations").select("id, title, year, source_db, duplicate_of_id").eq("review_id", rid).eq("is_duplicate", true).order("updated_at", { ascending: false }); });
+    } catch (e) { p.innerHTML = '<div class="card"><div class="msg bad">' + esc(errText(e)) + "</div></div>"; return; }
+    var orig = {};
+    try { (await fetchByIds("citations", "id, title, authors, journal, year, doi, pmid, source_db", sus.map(function (s) { return s.suspected_of; }).filter(function (v, i, a) { return a.indexOf(v) === i; }))).forEach(function (o) { orig[o.id] = o; }); } catch (e) { }
+    var h = '<div class="card"><h2>Find duplicate records <button class="btn pri" id="findDup">Find duplicates</button></h2>' +
+      '<div class="kpis"><div class="kpi"><div class="v">' + (total.count || 0).toLocaleString("en-IN") + '</div><div class="k">Records imported</div></div><div class="kpi"><div class="v">' + conf.length.toLocaleString("en-IN") + '</div><div class="k">Confirmed duplicates (removed)</div></div><div class="kpi"><div class="v">' + sus.length.toLocaleString("en-IN") + '</div><div class="k">Possible duplicates to check</div></div></div>' +
+      '<p class="note">Matches on the same DOI, the same PMID, or a near-identical title in the same year. Nothing is removed until you confirm. Possible duplicates are held back from screening until checked. Run the check again after every new import.</p></div>';
+    if (sus.length) {
+      h += '<div class="card"><h2>Possible duplicates (' + sus.length.toLocaleString("en-IN") + ') <button class="btn" id="allDup">Confirm all as duplicates</button></h2>' +
+        sus.slice(0, 200).map(function (s) {
+          var o = orig[s.suspected_of] || {}, why = s.doi && o.doi && s.doi.toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "") === o.doi.toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "") ? "Same DOI" : s.pmid && o.pmid && s.pmid === o.pmid ? "Same PMID" : "Similar title, same year";
+          return '<div class="pair" data-id="' + s.id + '"><div class="pair-why"><span class="pill acc">' + why + '</span></div><div class="grid2">' +
+            '<div class="pc"><div class="note">Possible duplicate</div><b>' + esc(s.title) + '</b><div class="note">' + meta(s) + '</div><div class="note">' + ids(s) + "</div></div>" +
+            '<div class="pc"><div class="note">Kept as original</div><b>' + esc(o.title || "") + '</b><div class="note">' + meta(o) + '</div><div class="note">' + ids(o) + "</div></div></div>" +
+            '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm" data-dup="0">Not a duplicate</button><button class="btn sm pri" data-dup="1">Duplicate — remove</button></div></div>';
+        }).join("") + (sus.length > 200 ? '<p class="note">Showing the first 200. Decide these, then the rest appear.</p>' : "") + "</div>";
+    }
+    if (conf.length) h += '<div class="card"><h2>Confirmed duplicates (' + conf.length.toLocaleString("en-IN") + ')</h2><div class="res">' + conf.slice(0, 100).map(function (c) {
+      return '<div class="r" style="display:flex;justify-content:space-between;gap:10px"><span><b>' + esc(c.title) + '</b><span class="note">' + esc([c.year, SRC[c.source_db] || c.source_db].filter(Boolean).join(" · ")) + '</span></span><button class="btn sm" data-undo="' + c.id + '">Restore</button></div>';
+    }).join("") + "</div></div>";
+    p.innerHTML = h;
+    $("#findDup").addEventListener("click", async function () {
+      var b = this; b.disabled = true; b.textContent = "Checking…";
+      var r = await sb.rpc("find_duplicates", { rid: rid });
+      if (r.error) { b.disabled = false; b.textContent = "Find duplicates"; return toast(errText(r.error), "bad"); }
+      toast(r.data ? r.data.toLocaleString("en-IN") + " possible duplicates found." : "No new duplicates found."); paneDedup(p);
+    });
+    function bump(isDup) {
+      var v = $$(".kpi .v", p);
+      if (isDup) v[1].textContent = (+v[1].textContent.replace(/\D/g, "") + 1).toLocaleString("en-IN");
+      v[2].textContent = Math.max(0, +v[2].textContent.replace(/\D/g, "") - 1).toLocaleString("en-IN");
+    }
+    async function decide(id, isDup) { var r = await sb.rpc("confirm_duplicate", { cid: id, is_dup: isDup }); if (r.error) throw r.error; }
+    $$("[data-dup]", p).forEach(function (b) {
+      b.addEventListener("click", async function () {
+        var card = b.closest(".pair"); $$("button", card).forEach(function (x) { x.disabled = true; });
+        try { await decide(card.dataset.id, b.dataset.dup === "1"); card.remove(); if (!$(".pair", p)) paneDedup(p); else bump(b.dataset.dup === "1"); } catch (e) { toast(errText(e), "bad"); $$("button", card).forEach(function (x) { x.disabled = false; }); }
+      });
+    });
+    var all = $("#allDup");
+    if (all) all.addEventListener("click", async function () {
+      if (!confirm("Mark all " + sus.length + " possible duplicates as duplicates? Check a few first. You can restore any of them later.")) return;
+      all.disabled = true;
+      try { for (var i = 0; i < sus.length; i++) { await decide(sus[i].id, true); all.textContent = "Saving… " + (i + 1) + "/" + sus.length; } toast(sus.length + " duplicates removed."); }
+      catch (e) { toast(errText(e), "bad"); }
+      paneDedup(p);
+    });
+    $$("[data-undo]", p).forEach(function (b) {
+      b.addEventListener("click", async function () { b.disabled = true; try { await decide(b.dataset.undo, false); toast("Restored."); paneDedup(p); } catch (e) { b.disabled = false; toast(errText(e), "bad"); } });
+    });
+  }
+
+  /* ---------- PICO highlighting ---------- */
+  var STOP = "with without within after before during their there these those which while among between other than that this from into over under very more most less such also have been were being about against using used compared versus patients patient people persons subjects study studies trial trials effect effects outcome outcomes adult adults group groups based treatment".split(" ");
+  function picoMatchers(r) {
+    var seen = {}, out = [];
+    [["population", "P"], ["intervention", "I"], ["comparison", "C"], ["outcome", "O"]].forEach(function (k) {
+      String(r[k[0]] || "").toLowerCase().split(/[^a-z0-9\-]+/).forEach(function (w) {
+        w = w.replace(/^-+|-+$/g, "");
+        if (w.length < 4 || STOP.indexOf(w) >= 0 || seen[w]) return;
+        seen[w] = 1; out.push([w, k[1]]);
+      });
+    });
+    out.sort(function (a, b) { return b[0].length - a[0].length; });
+    if (!out.length) return null;
+    var map = {}; out.forEach(function (x) { map[x[0]] = x[1]; });
+    var stem = function (w) { return w.length > 6 ? w.slice(0, w.length - 2) : w; };
+    var stems = {}; out.forEach(function (x) { var s = stem(x[0]); if (!stems[s]) stems[s] = x[1]; });
+    return { re: new RegExp("\\b(" + Object.keys(stems).map(function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|") + ")[a-z0-9\\-]*", "gi"), stems: stems };
+  }
+  function highlight(text, M) {
+    var t = esc(text || "");
+    if (!M) return t;
+    return t.replace(M.re, function (m, s) { return '<mark class="k' + M.stems[s.toLowerCase()] + '">' + m + "</mark>"; });
+  }
+
+  /* ---------- Screening ---------- */
+  var REASONS = {
+    title_abstract: ["Wrong population", "Wrong intervention / exposure", "Wrong comparator", "Wrong outcome", "Wrong study design", "Review, editorial or letter", "Animal or laboratory study", "Not in eligible language", "Other (type reason)"],
+    full_text: ["Wrong population", "Wrong intervention / exposure", "Wrong comparator", "Wrong outcome", "Wrong study design", "No usable outcome data", "Conference abstract only", "Full text not available", "Other (type reason)"]
+  };
+  var screenKeys = null;
+  async function paneScreen(p, stage) {
+    var rid = CUR.review.id, label = stage === "title_abstract" ? "Title & abstract" : "Full-text";
+    p.innerHTML = '<div class="card"><p class="note">Loading your screening queue…</p></div>';
+    var cands, mine, held;
+    try {
+      cands = await fetchAll(function () { return sb.from("citations").select("id").eq("review_id", rid).eq("stage", stage).eq("status", "unscreened").eq("is_duplicate", false).is("suspected_of", null).order("created_at"); });
+      mine = await fetchAll(function () { return sb.from("screening_decisions").select("citation_id, vote, reason, created_at").eq("review_id", rid).eq("reviewer_id", ME.id).eq("stage", stage).eq("is_resolution", false).order("created_at"); });
+      held = await sb.from("citations").select("id", { count: "exact", head: true }).eq("review_id", rid).eq("is_duplicate", false).not("suspected_of", "is", null);
+    } catch (e) { p.innerHTML = '<div class="card"><div class="msg bad">' + esc(errText(e)) + "</div></div>"; return; }
+    var done = {}; mine.forEach(function (d) { done[d.citation_id] = 1; });
+    var queue = cands.map(function (c) { return c.id; }).filter(function (id) { return !done[id]; });
+    var history = mine.slice(-20).map(function (d) { return d.citation_id; });
+    var M = picoMatchers(CUR.review), cache = {}, cur = null, busy = false, reasonMode = false;
+    var votedNow = 0;
+
+    async function load(id) {
+      if (cache[id]) return cache[id];
+      var r = await sb.from("citations").select("id, title, authors, journal, year, abstract, doi, pmid, source_db").eq("id", id).maybeSingle();
+      if (r.error) throw r.error;
+      cache[id] = r.data; return r.data;
+    }
+    function shell() {
+      var legend = M ? '<span class="legend"><mark class="kP">Population</mark> <mark class="kI">Intervention</mark> <mark class="kC">Comparison</mark> <mark class="kO">Outcome</mark></span>' : '<span class="note">Fill in the PICO in Stage 1 to get keyword highlighting.</span>';
+      p.innerHTML = '<div class="card"><h2>' + label + ' screening <span class="note" id="qcount"></span></h2>' +
+        (held.count ? '<div class="msg warn">' + held.count + ' possible duplicates are held back. Check them in <a href="#/review/' + rid + '/dedup">Duplicates</a>.</div>' : "") +
+        '<div class="row" style="justify-content:space-between;margin-bottom:8px">' + legend + '<span class="note">Keys: <kbd>I</kbd> include · <kbd>E</kbd> exclude · <kbd>1</kbd>–<kbd>9</kbd> reason · <kbd>U</kbd> undo · <kbd>Esc</kbd> cancel</span></div>' +
+        '<div id="scard"></div></div>';
+    }
+    async function show() {
+      reasonMode = false;
+      $("#qcount").textContent = queue.length ? queue.length.toLocaleString("en-IN") + " left for you" + (votedNow ? " · " + votedNow + " done this session" : "") : "";
+      var box = $("#scard");
+      if (!queue.length) {
+        cur = null;
+        box.innerHTML = '<div class="msg ok">Nothing left for you to screen at this stage.' + (stage === "title_abstract" ? ' Records included by all reviewers move to <a href="#/review/' + rid + '/ft">Full-text screening</a>.' : "") +
+          ' Disagreements go to <a href="#/review/' + rid + '/conflicts">Conflicts</a>.</div>' + (history.length ? '<button class="btn" id="undoBtn">Undo my last decision (U)</button>' : "");
+        var ub = $("#undoBtn"); if (ub) ub.addEventListener("click", undo);
+        return;
+      }
+      box.innerHTML = '<p class="note">Loading…</p>';
+      try { cur = await load(queue[0]); } catch (e) { box.innerHTML = '<div class="msg bad">' + esc(errText(e)) + "</div>"; return; }
+      if (!cur) { queue.shift(); return show(); }
+      if (queue[1]) load(queue[1]).catch(function () { });
+      var links = [];
+      if (cur.doi) links.push('<a href="https://doi.org/' + encodeURI(cur.doi) + '" target="_blank" rel="noopener">Publisher (DOI)</a>');
+      if (cur.pmid) links.push('<a href="https://pubmed.ncbi.nlm.nih.gov/' + encodeURIComponent(cur.pmid) + '/" target="_blank" rel="noopener">PubMed</a>');
+      links.push('<a href="https://europepmc.org/search?query=' + encodeURIComponent(cur.doi ? 'DOI:"' + cur.doi + '"' : cur.title) + '" target="_blank" rel="noopener">Europe PMC (free full text if available)</a>');
+      box.innerHTML = '<div class="scr"><h3 class="stitle">' + highlight(cur.title, M) + '</h3><div class="note">' + meta(cur) + '</div><div class="note">' + ids(cur) + "</div>" +
+        '<div class="abs">' + (cur.abstract ? highlight(cur.abstract, M) : '<span class="note">No abstract available.</span>') + "</div>" +
+        (stage === "full_text" ? '<div class="msg warn" style="margin-top:10px">Read the full text before deciding: ' + links.join(" · ") + ". Open your own PDF on your computer; nothing is uploaded.</div>" : '<div class="note" style="margin-top:8px">' + links.join(" · ") + "</div>") +
+        '</div><div class="vote"><button class="btn inc" id="vInc">Include <kbd>I</kbd></button><button class="btn exc" id="vExc">Exclude <kbd>E</kbd></button>' + (history.length ? '<button class="btn" id="vUndo">Undo <kbd>U</kbd></button>' : "") + "</div>" +
+        '<div id="reasons" class="reasons hidden"><div class="note" style="margin-bottom:6px">Reason for exclusion (press a number):</div>' +
+        REASONS[stage].map(function (r, i) { return '<button class="btn sm" data-r="' + i + '"><kbd>' + (i + 1) + "</kbd> " + esc(r) + "</button>"; }).join("") + "</div>";
+      $("#vInc").addEventListener("click", function () { vote("include", null); });
+      $("#vExc").addEventListener("click", openReasons);
+      var vu = $("#vUndo"); if (vu) vu.addEventListener("click", undo);
+      $$("[data-r]", box).forEach(function (b) { b.addEventListener("click", function () { pickReason(+b.dataset.r); }); });
+    }
+    function openReasons() { if (!cur) return; reasonMode = true; $("#reasons").classList.remove("hidden"); }
+    function pickReason(i) {
+      var list = REASONS[stage], r = list[i];
+      if (!r) return;
+      if (i === list.length - 1) { r = prompt("Type the reason for exclusion:"); if (!r || !r.trim()) return; r = r.trim().slice(0, 200); }
+      vote("exclude", r);
+    }
+    async function vote(v, reason) {
+      if (busy || !cur) return; busy = true;
+      var id = cur.id;
+      var r = await sb.from("screening_decisions").insert({ citation_id: id, reviewer_id: ME.id, stage: stage, vote: v, reason: reason });
+      busy = false;
+      if (r.error) return toast(errText(r.error), "bad");
+      queue.shift(); history.push(id); votedNow++;
+      show();
+    }
+    async function undo() {
+      if (busy || !history.length) return; busy = true;
+      var id = history[history.length - 1];
+      var r = await sb.from("screening_decisions").delete().eq("citation_id", id).eq("reviewer_id", ME.id).eq("stage", stage).eq("is_resolution", false);
+      busy = false;
+      if (r.error) return toast(errText(r.error), "bad");
+      history.pop(); queue.unshift(id); votedNow = Math.max(0, votedNow - 1); toast("Last decision undone.");
+      show();
+    }
+    if (screenKeys) document.removeEventListener("keydown", screenKeys);
+    screenKeys = function (e) {
+      if (!document.body.contains(p) || e.ctrlKey || e.metaKey || e.altKey) return;
+      var t = e.target.tagName; if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return;
+      var k = e.key.toLowerCase();
+      if (k === "i" && !reasonMode) { e.preventDefault(); vote("include", null); }
+      else if (k === "e") { e.preventDefault(); openReasons(); }
+      else if (k === "u") { e.preventDefault(); undo(); }
+      else if (k === "escape" && reasonMode) { reasonMode = false; $("#reasons").classList.add("hidden"); }
+      else if (reasonMode && /^[1-9]$/.test(k)) { e.preventDefault(); pickReason(+k - 1); }
+    };
+    document.addEventListener("keydown", screenKeys);
+    shell(); show();
+  }
+
+  /* ---------- Conflicts & progress ---------- */
+  function kappa(decs) {
+    var by = {};
+    decs.forEach(function (d) { (by[d.citation_id] = by[d.citation_id] || []).push(d); });
+    var a = 0, b = 0, c = 0, d = 0;
+    Object.keys(by).forEach(function (k) {
+      var v = by[k]; if (v.length !== 2 || v[0].reviewer_id === v[1].reviewer_id) return;
+      var x = v[0].vote === "include", y = v[1].vote === "include";
+      if (x && y) a++; else if (x && !y) b++; else if (!x && y) c++; else d++;
+    });
+    var n = a + b + c + d; if (!n) return null;
+    var po = (a + d) / n, pe = ((a + b) * (a + c) + (c + d) * (b + d)) / (n * n);
+    return { n: n, agree: po, k: pe === 1 ? 1 : (po - pe) / (1 - pe) };
+  }
+  function kappaWord(k) { return k < 0 ? "poor" : k <= 0.2 ? "slight" : k <= 0.4 ? "fair" : k <= 0.6 ? "moderate" : k <= 0.8 ? "substantial" : "almost perfect"; }
+
+  async function paneConflicts(p) {
+    p.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
+    var rid = CUR.review.id, lead = CUR.role === "lead", pc, confl;
+    try {
+      pc = await sb.rpc("prisma_counts", { rid: rid }); if (pc.error) throw pc.error;
+      confl = await fetchAll(function () { return sb.from("citations").select("id, title, authors, journal, year, abstract, doi, pmid, source_db, stage").eq("review_id", rid).eq("status", "conflict").eq("is_duplicate", false).order("created_at"); });
+    } catch (e) { p.innerHTML = '<div class="card"><div class="msg bad">' + esc(errText(e)) + "</div></div>"; return; }
+    var c = pc.data, n = function (x) { return (x || 0).toLocaleString("en-IN"); };
+    var h = '<div class="card"><h2>Screening progress</h2><div class="kpis">' +
+      '<div class="kpi"><div class="v">' + n(c.screened) + '</div><div class="k">Records to screen (after duplicates)</div></div>' +
+      '<div class="kpi"><div class="v">' + n(c.awaiting_title_abstract) + '</div><div class="k">Awaiting title/abstract decision</div></div>' +
+      '<div class="kpi"><div class="v">' + n(c.excluded_title_abstract) + '</div><div class="k">Excluded at title/abstract</div></div>' +
+      '<div class="kpi"><div class="v">' + n(c.awaiting_full_text) + '</div><div class="k">Awaiting full-text decision</div></div>' +
+      '<div class="kpi"><div class="v">' + n(c.excluded_full_text) + '</div><div class="k">Excluded at full text</div></div>' +
+      '<div class="kpi"><div class="v">' + n(c.included) + '</div><div class="k">Included studies</div></div></div>';
+    var reasons = c.full_text_exclusion_reasons || {};
+    if (Object.keys(reasons).length) h += '<h3>Full-text exclusion reasons (for PRISMA)</h3><table class="t"><tbody>' + Object.keys(reasons).sort(function (x, y) { return reasons[y] - reasons[x]; }).map(function (k) { return "<tr><td>" + esc(k) + "</td><td>" + n(reasons[k]) + "</td></tr>"; }).join("") + "</tbody></table>";
+    if (lead) {
+      try {
+        var ta = await fetchAll(function () { return sb.from("screening_decisions").select("citation_id, reviewer_id, vote").eq("review_id", rid).eq("stage", "title_abstract").eq("is_resolution", false); });
+        var K = kappa(ta);
+        h += '<h3>Agreement between reviewers (title/abstract)</h3>' + (K ? '<p>Cohen\'s κ = <b>' + K.k.toFixed(2) + "</b> (" + kappaWord(K.k) + " agreement) · raw agreement " + (K.agree * 100).toFixed(1) + "% · " + K.n + " records screened by two reviewers</p>" : '<p class="note">Shown once two reviewers have screened the same records.</p>');
+      } catch (e) { }
+    }
+    h += "</div>";
+    if (!confl.length) h += '<div class="card"><h2>Conflicts</h2><p class="note">No disagreements to resolve.</p></div>';
+    else if (!lead) h += '<div class="card"><h2>Conflicts</h2><p>' + confl.length + " records have disagreeing votes. A lead resolves them.</p></div>";
+    else {
+      var votes = [], who = {};
+      try {
+        var ids2 = confl.map(function (x) { return x.id; });
+        for (var i = 0; i < ids2.length; i += 100) { var r = await sb.from("screening_decisions").select("citation_id, reviewer_id, stage, vote, reason").in("citation_id", ids2.slice(i, i + 100)).eq("is_resolution", false); if (r.error) throw r.error; votes = votes.concat(r.data); }
+        var uids = votes.map(function (v) { return v.reviewer_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        var pr = await sb.from("profiles").select("id, email, full_name").in("id", uids); (pr.data || []).forEach(function (x) { who[x.id] = x.full_name || x.email; });
+      } catch (e) { toast(errText(e), "bad"); }
+      var M = picoMatchers(CUR.review);
+      h += '<div class="card"><h2>Conflicts to resolve (' + confl.length + ')</h2><p class="note">Your decision as lead is final for that stage and is recorded separately from the reviewers\' votes.</p>' +
+        confl.map(function (x) {
+          var vs = votes.filter(function (v) { return v.citation_id === x.id && v.stage === x.stage; });
+          return '<div class="pair" data-id="' + x.id + '" data-stage="' + x.stage + '"><span class="pill">' + (x.stage === "title_abstract" ? "Title/abstract" : "Full text") + "</span><h3 style=\"margin:6px 0 2px\">" + highlight(x.title, M) + '</h3><div class="note">' + meta(x) + "</div>" +
+            '<details><summary class="note">Abstract</summary><div class="abs">' + (x.abstract ? highlight(x.abstract, M) : "No abstract.") + "</div></details>" +
+            '<table class="t" style="margin:8px 0"><tbody>' + vs.map(function (v) { return "<tr><td>" + esc(who[v.reviewer_id] || "Reviewer") + '</td><td><span class="pill ' + (v.vote === "include" ? "acc" : "") + '">' + v.vote + "</span></td><td>" + esc(v.reason || "") + "</td></tr>"; }).join("") + "</tbody></table>" +
+            '<div class="row" style="justify-content:flex-end"><select class="rsn" style="max-width:260px"><option value="">Reason (needed to exclude)…</option>' + REASONS[x.stage].slice(0, -1).map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("") + '</select><button class="btn exc" data-res="exclude">Exclude</button><button class="btn inc" data-res="include">Include</button></div></div>';
+        }).join("") + "</div>";
+    }
+    p.innerHTML = h;
+    $$("[data-res]", p).forEach(function (b) {
+      b.addEventListener("click", async function () {
+        var card = b.closest(".pair"), v = b.dataset.res, reason = $(".rsn", card).value || null;
+        if (v === "exclude" && !reason) return toast("Choose a reason to exclude.", "warn");
+        $$("button", card).forEach(function (x) { x.disabled = true; });
+        var r = await sb.from("screening_decisions").insert({ citation_id: card.dataset.id, reviewer_id: ME.id, stage: card.dataset.stage, vote: v, reason: v === "exclude" ? reason : null, is_resolution: true });
+        if (r.error) { $$("button", card).forEach(function (x) { x.disabled = false; }); return toast(errText(r.error), "bad"); }
+        toast("Resolved: " + v + "."); paneConflicts(p);
+      });
+    });
+  }
+
   function copyLink(token) {
     var link = HOME + "#/invite/" + token;
     var done = function () { toast("Invitation link copied. Paste it into an email or WhatsApp message."); };
