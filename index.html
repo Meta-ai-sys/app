@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name of App — Systematic Review &amp; Meta-Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+/* ======== SETTINGS: paste your Supabase publishable key below ======== */
+var CONFIG = {
+  SUPABASE_URL: "https://bfsamqydkzvlqoxhidmv.supabase.co",
+  SUPABASE_KEY: "sb_publishable_uMgsH9oVJOhb6IAcXnFe6Q_k6bdPIHt",
+  CONTACT_EMAIL: "contact.thesiscentral+meta@gmail.com",   /* sent to PubMed/OpenAlex as polite contact */
+  APP_NAME: "Name of App"
+};
+/* ===================================================================== */
+</script>
+<style>
+  :root{--bg:#f8fafc;--card:#fff;--line:#e2e8f0;--line2:#cbd5e1;--ink:#0f172a;--muted:#475569;--faint:#94a3b8;
+        --acc:#0f766e;--acc2:#0d9488;--accbg:#f0fdfa;--accline:#99f6e4;--warn:#b45309;--warnbg:#fffbeb;--bad:#b91c1c;--badbg:#fef2f2;--ok:#15803d;--okbg:#f0fdf4}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  a{color:var(--acc)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px;width:100%}
+  header{background:var(--card);border-bottom:1px solid var(--line)}
+  .top{display:flex;align-items:center;justify-content:space-between;padding:12px 0;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+  .logo{width:34px;height:34px;border-radius:8px;background:var(--acc);display:grid;place-items:center;color:#fff;font-weight:700}
+  .brand h1{font-size:18px;margin:0}.brand small{display:block;color:var(--muted);font-size:12px}
+  .who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+  .stepper{display:flex;padding:0 0 12px;overflow-x:auto}
+  .step{flex:1;min-width:170px;display:flex;align-items:center;gap:8px;color:var(--faint);font-size:13px;padding-right:10px;text-decoration:none}
+  .step .n{width:26px;height:26px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;font-weight:700;font-size:12px;background:#fff;flex:none}
+  .step:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--line);margin-left:4px}
+  .step.on{color:var(--acc);font-weight:700}.step.on .n{border-color:var(--acc);background:var(--acc);color:#fff}
+  .step.ready{color:var(--muted)}
+  main{flex:1;padding:20px 0 30px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .card h3{font-size:14px;margin:16px 0 8px}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  label.f{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px}
+  input[type=text],input[type=email],input[type=password],input[type=search],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line2);border-radius:6px;font:inherit;color:var(--ink);background:#fff}
+  textarea{min-height:76px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accline);border-color:var(--acc)}
+  input:disabled,textarea:disabled,select:disabled{background:#f8fafc;color:var(--muted)}
+  .btn{border:1px solid var(--line2);background:#fff;color:var(--ink);padding:7px 13px;border-radius:6px;font:inherit;font-size:13px;cursor:pointer;font-weight:600;white-space:nowrap}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:var(--acc2);color:#fff}
+  .btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.sm{padding:4px 9px;font-size:12px}
+  .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+  .row > .grow{flex:1;min-width:220px}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+  .tab{padding:9px 14px;border:none;background:none;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+  .tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+  table.t{border-collapse:collapse;width:100%}
+  table.t th{font-size:12px;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:2px solid var(--line);white-space:nowrap}
+  table.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .scroll{overflow-x:auto}
+  .note{font-size:12.5px;color:var(--muted)}
+  .pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);background:#fff;white-space:nowrap}
+  .pill.acc{border-color:var(--accline);background:var(--accbg);color:var(--acc)}
+  .msg{padding:9px 12px;border-radius:6px;font-size:13px;margin:10px 0}
+  .msg.warn{background:var(--warnbg);border:1px solid #fcd34d;color:var(--warn)}
+  .msg.bad{background:var(--badbg);border:1px solid #fecaca;color:var(--bad)}
+  .msg.ok{background:var(--okbg);border:1px solid #bbf7d0;color:var(--ok)}
+  .auth{max-width:420px;margin:40px auto}
+  .auth .card{padding:24px}
+  .list .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .list .item:last-child{border-bottom:none}
+  .list .item a{font-weight:700;text-decoration:none;font-size:15px}
+  .drop{border:2px dashed var(--line2);border-radius:10px;padding:28px;text-align:center;color:var(--muted);background:#fff;cursor:pointer}
+  .drop.over{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+  .kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .kpi .v{font-size:22px;font-weight:700}.kpi .k{font-size:12px;color:var(--muted)}
+  .res{border:1px solid var(--line);border-radius:8px;max-height:340px;overflow:auto;margin-top:10px}
+  .res .r{padding:8px 12px;border-bottom:1px solid var(--line)}.res .r:last-child{border-bottom:none}
+  .res .r b{display:block;font-weight:600}
+  .progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}
+  .progress > div{height:100%;background:var(--acc);width:0;transition:width .2s}
+  #toast{position:fixed;right:18px;bottom:18px;max-width:380px;z-index:9;display:flex;flex-direction:column;gap:8px}
+  #toast .msg{box-shadow:0 4px 14px rgba(15,23,42,.12);margin:0}
+  footer{border-top:1px solid var(--line);background:#fff;color:var(--muted);font-size:12px;padding:14px 0}
+  footer p{margin:3px 0}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <a class="brand" href="#/reviews"><div class="logo">N</div><div><h1 id="appName">Name of App</h1><small>Systematic Review &amp; Meta-Analysis Workspace</small></div></a>
+      <div class="who hidden" id="who"><span id="whoName"></span><button class="btn sm" id="signOut">Sign out</button></div>
+    </div>
+    <nav class="stepper hidden" id="stepper" aria-label="Review workflow"></nav>
+  </div>
+</header>
+
+<main class="wrap" id="view"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<footer>
+  <div class="wrap">
+    <p>Bibliographic data from public APIs: NCBI PubMed E-utilities, Europe PMC, OpenAlex (CC0) and Crossref. Only metadata and abstracts are stored; no full-text PDFs are stored or shared.</p>
+    <p>Reporting follows PRISMA 2020 (Page et al., BMJ 2021; CC BY 4.0). Built with open-source software.</p>
+  </div>
+</footer>
+
+<script>
+/* Citation file readers and search-result mappers. No dependencies. */
+var Parsers = (function () {
+  "use strict";
+
+  function clean(s) { return s == null ? "" : String(s).replace(/\s+/g, " ").trim(); }
+  function normDoi(s) {
+    s = clean(s).replace(/\s*\[doi\]\s*$/i, "");
+    s = s.replace(/^(https?:\/\/)?(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
+    return /^10\.\S+\/\S+/.test(s) ? s : "";
+  }
+  function year4(s) { var m = clean(s).match(/(1[89]\d\d|2[01]\d\d)/); return m ? +m[1] : null; }
+  function rec(o) {
+    return {
+      title: clean(o.title),
+      authors: clean(o.authors), journal: clean(o.journal), year: o.year || null,
+      abstract: clean(o.abstract), doi: normDoi(o.doi || ""), pmid: clean(o.pmid).replace(/\D/g, ""),
+      external_id: clean(o.external_id || o.pmid || "")
+    };
+  }
+  function stripBom(t) { return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t; }
+
+  /* ---------- RIS ---------- */
+  function parseRIS(text) {
+    var out = [], cur = null, last = null;
+    stripBom(text).split(/\r\n|\r|\n/).forEach(function (line) {
+      var m = line.match(/^([A-Z][A-Z0-9])  -\s?(.*)$/);
+      if (m) {
+        var tag = m[1], val = m[2];
+        if (tag === "TY") { cur = { au: [], ti: "", t2: "", j: {}, ab: "", py: "", doi: "", pmid: "" }; last = null; return; }
+        if (!cur) return;
+        if (tag === "ER") { out.push(cur); cur = null; return; }
+        last = tag;
+        switch (tag) {
+          case "TI": case "T1": cur.ti = cur.ti ? cur.ti + " " + val : val; break;
+          case "AU": case "A1": case "A2": if (tag !== "A2") cur.au.push(clean(val)); break;
+          case "JO": case "JF": case "JA": case "J2": if (!cur.j[tag]) cur.j[tag] = val; break;
+          case "T2": cur.t2 = val; break;
+          case "AB": case "N2": cur.ab = cur.ab ? cur.ab + " " + val : val; break;
+          case "PY": case "Y1": case "DA": if (!cur.py) cur.py = val; break;
+          case "DO": cur.doi = val; break;
+          case "AN": case "C1": case "M1": case "ID": if (!cur.pmid && /^\d{5,9}$/.test(clean(val))) cur.pmid = clean(val); break;
+          case "UR": if (!cur.doi && /doi\.org\//i.test(val)) cur.doi = val; break;
+        }
+      } else if (cur && last && clean(line)) {
+        if (last === "AB" || last === "N2") cur.ab += " " + line;
+        else if (last === "TI" || last === "T1") cur.ti += " " + line;
+      }
+    });
+    if (cur) out.push(cur);
+    return out.map(function (r) {
+      return rec({ title: r.ti || r.t2, authors: r.au.join("; "), journal: r.j.JF || r.j.JO || (r.ti ? r.t2 : "") || r.j.JA || r.j.J2 || "", year: year4(r.py), abstract: r.ab, doi: r.doi, pmid: r.pmid });
+    }).filter(function (r) { return r.title; });
+  }
+
+  /* ---------- PubMed / MEDLINE (.nbib, .txt) ---------- */
+  function parseNBIB(text) {
+    var out = [], cur = null, last = null;
+    function push() { if (cur) out.push(cur); }
+    stripBom(text).split(/\r\n|\r|\n/).forEach(function (line) {
+      var m = line.match(/^([A-Z]{2,4})\s*-\s(.*)$/);
+      if (m) {
+        var tag = m[1], val = m[2];
+        if (tag === "PMID") { push(); cur = { pmid: val, ti: "", ab: "", fau: [], au: [], jt: "", ta: "", dp: "", doi: "" }; last = "PMID"; return; }
+        if (!cur) return;
+        last = tag;
+        if (tag === "TI") cur.ti = val;
+        else if (tag === "AB") cur.ab = val;
+        else if (tag === "FAU") cur.fau.push(val);
+        else if (tag === "AU") cur.au.push(val);
+        else if (tag === "JT") cur.jt = val;
+        else if (tag === "TA") cur.ta = val;
+        else if (tag === "DP") cur.dp = val;
+        else if ((tag === "LID" || tag === "AID") && /\[doi\]/i.test(val) && !cur.doi) cur.doi = val;
+      } else if (cur && last && /^\s{2,}\S/.test(line)) {
+        var v = line.trim();
+        if (last === "TI") cur.ti += " " + v;
+        else if (last === "AB") cur.ab += " " + v;
+        else if (last === "JT") cur.jt += " " + v;
+      }
+    });
+    push();
+    return out.map(function (r) {
+      return rec({ title: r.ti, authors: (r.au.length ? r.au : r.fau).join("; "), journal: r.jt || r.ta, year: year4(r.dp), abstract: r.ab, doi: r.doi, pmid: r.pmid, external_id: r.pmid });
+    }).filter(function (r) { return r.title; });
+  }
+
+  /* ---------- CSV ---------- */
+  function csvRows(text) {
+    text = stripBom(text);
+    var rows = [], row = [], f = "", q = false;
+    var delim = (function () { var first = text.split(/\r?\n/)[0] || ""; var c = (first.match(/,/g) || []).length, s = (first.match(/;/g) || []).length, t = (first.match(/\t/g) || []).length; return t > c && t > s ? "\t" : s > c ? ";" : ","; })();
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) {
+        if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(f); f = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += ch;
+    }
+    if (f !== "" || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return clean(c); }); });
+  }
+  var CSV_MAP = {
+    title: ["title", "article title", "document title", "ti", "primary title"],
+    authors: ["authors", "author", "author full names", "au", "author(s)"],
+    journal: ["journal", "journal/book", "source title", "source", "publication title", "journal title", "secondary title", "so"],
+    year: ["year", "publication year", "py", "pub year", "date"],
+    abstract: ["abstract", "ab"],
+    doi: ["doi", "di"],
+    pmid: ["pmid", "pubmed id", "pubmed_id", "pm"]
+  };
+  function parseCSV(text) {
+    var rows = csvRows(text);
+    if (rows.length < 2) return { records: [], mapping: {}, error: "The file has no data rows." };
+    var head = rows[0].map(function (h) { return clean(h).toLowerCase(); }), map = {};
+    Object.keys(CSV_MAP).forEach(function (k) {
+      for (var i = 0; i < CSV_MAP[k].length; i++) { var j = head.indexOf(CSV_MAP[k][i]); if (j >= 0) { map[k] = j; break; } }
+    });
+    if (map.title == null) return { records: [], mapping: map, error: "No 'Title' column found. The first row must hold column names such as Title, Authors, Year, Journal, Abstract, DOI, PMID." };
+    var recs = rows.slice(1).map(function (r) {
+      var g = function (k) { return map[k] == null ? "" : r[map[k]]; };
+      return rec({ title: g("title"), authors: g("authors"), journal: g("journal"), year: year4(g("year")), abstract: g("abstract"), doi: g("doi"), pmid: g("pmid") });
+    }).filter(function (r) { return r.title; });
+    var named = {}; Object.keys(map).forEach(function (k) { named[k] = rows[0][map[k]]; });
+    return { records: recs, mapping: named, error: "" };
+  }
+
+  function detect(name, text) {
+    var n = (name || "").toLowerCase();
+    if (/\.ris$/.test(n) || /^\s*TY  - /m.test(text)) return "ris";
+    if (/\.nbib$/.test(n) || /^PMID- /m.test(text)) return "nbib";
+    if (/\.(csv|tsv|txt)$/.test(n)) return "csv";
+    return "";
+  }
+
+  /* ---------- PubMed efetch XML (needs a DOMParser-produced document) ---------- */
+  function fromPubmedXml(doc) {
+    var txt = function (el) { return el ? el.textContent : ""; };
+    return Array.prototype.map.call(doc.getElementsByTagName("PubmedArticle"), function (a) {
+      var pmid = txt(a.querySelector("MedlineCitation > PMID"));
+      var art = a.querySelector("Article");
+      var abs = art ? Array.prototype.map.call(art.querySelectorAll("Abstract > AbstractText"), function (x) {
+        var l = x.getAttribute("Label"); return (l ? l + ": " : "") + x.textContent;
+      }).join(" ") : "";
+      var authors = art ? Array.prototype.map.call(art.querySelectorAll("AuthorList > Author"), function (au) {
+        var c = au.querySelector("CollectiveName"); if (c) return c.textContent;
+        return clean(txt(au.querySelector("LastName")) + " " + txt(au.querySelector("Initials")));
+      }).filter(Boolean).join("; ") : "";
+      var y = txt(a.querySelector("JournalIssue PubDate Year")) || txt(a.querySelector("JournalIssue PubDate MedlineDate")) || txt(a.querySelector("ArticleDate Year"));
+      var doi = "";
+      Array.prototype.some.call(a.querySelectorAll("ArticleIdList > ArticleId"), function (x) { if (x.getAttribute("IdType") === "doi") { doi = x.textContent; return true; } return false; });
+      if (!doi) Array.prototype.some.call(a.querySelectorAll("ELocationID"), function (x) { if (x.getAttribute("EIdType") === "doi") { doi = x.textContent; return true; } return false; });
+      return rec({ title: txt(art && art.querySelector("ArticleTitle")), authors: authors, journal: txt(art && art.querySelector("Journal > Title")),
+        year: year4(y), abstract: abs, doi: doi, pmid: pmid, external_id: pmid });
+    }).filter(function (r) { return r.title; });
+  }
+
+  /* ---------- OpenAlex work JSON ---------- */
+  function invertedToText(inv) {
+    if (!inv) return "";
+    var words = [];
+    Object.keys(inv).forEach(function (w) { inv[w].forEach(function (p) { words[p] = w; }); });
+    return words.filter(function (w) { return w != null; }).join(" ");
+  }
+  function fromOpenAlex(w) {
+    var pm = w.ids && w.ids.pmid ? String(w.ids.pmid).replace(/\D/g, "") : "";
+    var src = w.primary_location && w.primary_location.source ? w.primary_location.source.display_name : "";
+    return rec({ title: w.title || w.display_name || "", authors: (w.authorships || []).map(function (a) { return a.author && a.author.display_name; }).filter(Boolean).join("; "),
+      journal: src || "", year: w.publication_year || null, abstract: invertedToText(w.abstract_inverted_index), doi: w.doi || "", pmid: pm,
+      external_id: String(w.id || "").replace("https://openalex.org/", "") });
+  }
+
+  return { parseRIS: parseRIS, parseNBIB: parseNBIB, parseCSV: parseCSV, detect: detect, fromPubmedXml: fromPubmedXml, fromOpenAlex: fromOpenAlex, normDoi: normDoi, invertedToText: invertedToText };
+})();
+
+
+</script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var view = $("#view");
+  document.title = CONFIG.APP_NAME + " — Systematic Review & Meta-Analysis";
+  $("#appName").textContent = CONFIG.APP_NAME;
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(text, kind) {
+    var d = document.createElement("div"); d.className = "msg " + (kind || "ok"); d.textContent = text;
+    $("#toast").appendChild(d); setTimeout(function () { d.remove(); }, kind === "bad" ? 7000 : 3500);
+  }
+  function errText(e) { return (e && (e.message || e.error_description || e.msg)) || String(e); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function fmtDate(s) { try { return new Date(s).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return s; } }
+
+  if (!window.supabase || !CONFIG.SUPABASE_KEY || /PASTE/.test(CONFIG.SUPABASE_KEY)) {
+    view.innerHTML = '<div class="auth"><div class="card"><h2>Setup needed</h2><p>Open this file in a text editor and paste your Supabase <b>publishable key</b> into <code>SUPABASE_KEY</code> near the top.</p>' +
+      '<p class="note">Supabase → Project Settings → API Keys → Publishable key.</p></div></div>';
+    return;
+  }
+  var sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+  var ME = null, CUR = { review: null, role: null };
+  var HOME = location.href.split("#")[0].split("?")[0];
+
+  /* ================= ROUTER ================= */
+  function route() {
+    var h = location.hash.replace(/^#\/?/, "").split("/");
+    if (h[0] === "invite" && h[1]) { localStorage.setItem("pendingInvite", h[1]); }
+    if (!ME) { $("#who").classList.add("hidden"); $("#stepper").classList.add("hidden"); return renderAuth(h[0] === "reset" ? "reset" : "signin"); }
+    $("#who").classList.remove("hidden");
+    $("#whoName").textContent = ME.email;
+    var pend = localStorage.getItem("pendingInvite");
+    if (pend) { localStorage.removeItem("pendingInvite"); return acceptInvite(pend); }
+    if (h[0] === "review" && h[1]) return openReview(h[1], h[2] || "protocol");
+    $("#stepper").classList.add("hidden");
+    renderReviews();
+  }
+  window.addEventListener("hashchange", route);
+
+  /* ================= AUTH ================= */
+  function renderAuth(mode) {
+    var titles = { signin: "Sign in", signup: "Create account", forgot: "Reset password", reset: "Set a new password" };
+    var h = '<div class="auth"><div class="card"><h2>' + titles[mode] + "</h2><form id=\"af\">";
+    if (mode === "signup") h += '<label class="f" for="fn">Full name</label><input type="text" id="fn" autocomplete="name" required><div style="height:10px"></div>';
+    if (mode !== "reset") h += '<label class="f" for="em">Email</label><input type="email" id="em" autocomplete="email" required><div style="height:10px"></div>';
+    if (mode !== "forgot") h += '<label class="f" for="pw">' + (mode === "reset" ? "New password" : "Password") + '</label><input type="password" id="pw" minlength="8" autocomplete="' + (mode === "signin" ? "current-password" : "new-password") + '" required>' +
+      (mode !== "signin" ? '<p class="note" style="margin:4px 0 0">At least 8 characters.</p>' : "") + '<div style="height:14px"></div>';
+    h += '<button class="btn pri" type="submit" style="width:100%">' + titles[mode] + '</button></form><div id="am"></div><p class="note" style="margin-top:14px">';
+    if (mode === "signin") h += 'New here? <a href="#" data-m="signup">Create an account</a> · <a href="#" data-m="forgot">Forgot password?</a>';
+    else h += '<a href="#" data-m="signin">Back to sign in</a>';
+    if (localStorage.getItem("pendingInvite")) h += '<br><br>You have been invited to a review. Sign in (or create an account) <b>with the email address the invitation was sent to</b>.';
+    view.innerHTML = h + "</p></div></div>";
+    $$("[data-m]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); renderAuth(a.dataset.m); }); });
+    $("#af").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var btn = $("#af button"), am = $("#am"); btn.disabled = true; am.innerHTML = "";
+      try {
+        var r;
+        if (mode === "signin") r = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value });
+        else if (mode === "signup") {
+          r = await sb.auth.signUp({ email: $("#em").value.trim(), password: $("#pw").value, options: { data: { full_name: $("#fn").value.trim() }, emailRedirectTo: HOME } });
+          if (!r.error && !r.data.session) am.innerHTML = '<div class="msg ok">Account created. Open the confirmation email we sent, click the link, then sign in here.</div>';
+        } else if (mode === "forgot") {
+          r = await sb.auth.resetPasswordForEmail($("#em").value.trim(), { redirectTo: HOME + "#/reset" });
+          if (!r.error) am.innerHTML = '<div class="msg ok">If that email has an account, a reset link is on its way.</div>';
+        } else {
+          r = await sb.auth.updateUser({ password: $("#pw").value });
+          if (!r.error) { toast("Password updated."); location.hash = "#/reviews"; }
+        }
+        if (r.error) throw r.error;
+      } catch (err) { am.innerHTML = '<div class="msg bad">' + esc(errText(err)) + "</div>"; }
+      btn.disabled = false;
+    });
+  }
+  $("#signOut").addEventListener("click", async function () { await sb.auth.signOut(); location.hash = "#/"; });
+
+  sb.auth.onAuthStateChange(function (event, session) {
+    var was = ME && ME.id;
+    ME = session ? session.user : null;
+    if ((ME && ME.id) !== was) CUR = { review: null, role: null };
+    if (event === "PASSWORD_RECOVERY") { renderAuth("reset"); return; }
+    if ((ME && ME.id) !== was || event === "INITIAL_SESSION") setTimeout(route, 0);
+  });
+
+  /* ================= REVIEWS LIST ================= */
+  async function renderReviews() {
+    view.innerHTML = '<div class="card"><h2>My reviews <button class="btn pri" id="newBtn">+ New review</button></h2><div id="newBox" class="hidden"><form id="nf" class="row" style="margin-bottom:10px"><div class="grow"><label class="f" for="nt">Review title</label><input type="text" id="nt" required placeholder="e.g. Statins for prevention of contrast-induced nephropathy"></div><button class="btn pri" type="submit">Create</button><button class="btn" type="button" id="nc">Cancel</button></form></div><div id="rl" class="list"><p class="note">Loading…</p></div></div>';
+    $("#newBtn").addEventListener("click", function () { $("#newBox").classList.remove("hidden"); $("#nt").focus(); });
+    $("#nc").addEventListener("click", function () { $("#newBox").classList.add("hidden"); });
+    $("#nf").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var title = $("#nt").value.trim(); if (!title) return;
+      var r = await sb.from("reviews").insert({ title: title, owner_id: ME.id }).select("id").single();
+      if (r.error) return toast(errText(r.error), "bad");
+      location.hash = "#/review/" + r.data.id + "/protocol";
+    });
+    var m = await sb.from("review_members").select("review_id, role").eq("user_id", ME.id);
+    if (m.error) { $("#rl").innerHTML = '<div class="msg bad">' + esc(errText(m.error)) + "</div>"; return; }
+    if (!m.data.length) { $("#rl").innerHTML = '<p class="note">No reviews yet. Click <b>+ New review</b> to start one, or open an invitation link from a colleague.</p>'; return; }
+    var roles = {}; m.data.forEach(function (x) { roles[x.review_id] = x.role; });
+    var r = await sb.from("reviews").select("id, title, created_at").in("id", Object.keys(roles)).order("created_at", { ascending: false });
+    if (r.error) { $("#rl").innerHTML = '<div class="msg bad">' + esc(errText(r.error)) + "</div>"; return; }
+    $("#rl").innerHTML = r.data.map(function (x) {
+      return '<div class="item"><div><a href="#/review/' + x.id + '/protocol">' + esc(x.title) + '</a><div class="note">Created ' + fmtDate(x.created_at) + '</div></div><span class="pill ' + (roles[x.id] === "lead" ? "acc" : "") + '">' + (roles[x.id] === "lead" ? "Lead" : "Reviewer") + "</span></div>";
+    }).join("");
+  }
+
+  async function acceptInvite(token) {
+    view.innerHTML = '<div class="card"><p>Joining the review…</p></div>';
+    var r = await sb.rpc("accept_invitation", { invite_token: token });
+    if (r.error) { view.innerHTML = '<div class="card"><div class="msg bad">' + esc(errText(r.error)) + '</div><p class="note">You are signed in as <b>' + esc(ME.email) + '</b>. If the invitation was sent to another address, sign out and sign in with that one.</p><a class="btn" href="#/reviews">Go to my reviews</a></div>'; return; }
+    CUR = { review: null, role: null };
+    toast("You have joined the review.");
+    location.hash = "#/review/" + r.data + "/protocol";
+  }
+
+  /* ================= REVIEW WORKSPACE ================= */
+  var STAGES = [["protocol", "Protocol & Search"], ["screen", "Deduplicate & Screen"], ["extract", "Data Extraction"], ["stats", "Meta-Analysis Stats"], ["prisma", "PRISMA & Export"]];
+  function renderStepper(active) {
+    var nav = $("#stepper"); nav.classList.remove("hidden");
+    nav.innerHTML = STAGES.map(function (s, i) {
+      var on = i === active, ready = i === 0;
+      return (ready ? '<a class="step' + (on ? " on" : "") + '" href="#/review/' + CUR.review.id + '/protocol"' + (on ? ' aria-current="step"' : "") + ">" : '<div class="step" title="Coming in the next build step">') +
+        '<span class="n">' + (i + 1) + "</span>" + s[1] + (ready ? "</a>" : "</div>");
+    }).join("");
+  }
+
+  async function openReview(id, tab) {
+    if (!CUR.review || CUR.review.id !== id) {
+      view.innerHTML = '<div class="card"><p class="note">Loading review…</p></div>';
+      var r = await sb.from("reviews").select("*").eq("id", id).maybeSingle();
+      if (r.error || !r.data) { view.innerHTML = '<div class="card"><div class="msg bad">This review was not found, or you are not a member of it.</div><a class="btn" href="#/reviews">Back to my reviews</a></div>'; $("#stepper").classList.add("hidden"); return; }
+      var m = await sb.from("review_members").select("role").eq("review_id", id).eq("user_id", ME.id).maybeSingle();
+      CUR = { review: r.data, role: m.data ? m.data.role : null };
+    }
+    renderStepper(0);
+    var tabs = [["protocol", "Protocol (PICO)"], ["search", "Search databases"], ["import", "Import file"], ["records", "Records & search log"], ["team", "Team"]];
+    if (!tabs.some(function (t) { return t[0] === tab; })) tab = "protocol";
+    view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div><a href="#/reviews" class="note">← My reviews</a><h2 style="margin:4px 0 0;font-size:20px">' + esc(CUR.review.title) + '</h2></div><span class="pill ' + (CUR.role === "lead" ? "acc" : "") + '">You are ' + (CUR.role === "lead" ? "Lead" : "Reviewer") + "</span></div>" +
+      '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (t[0] === tab ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>"; }).join("") + '</div><div id="pane"></div>';
+    $$(".tab").forEach(function (b) { b.addEventListener("click", function () { location.hash = "#/review/" + id + "/" + b.dataset.tab; }); });
+    ({ protocol: paneProtocol, search: paneSearch, import: paneImport, records: paneRecords, team: paneTeam })[tab]($("#pane"));
+  }
+
+  /* ---------- Protocol ---------- */
+  function paneProtocol(p) {
+    var r = CUR.review, lead = CUR.role === "lead", dis = lead ? "" : " disabled";
+    var fld = function (k, label, ph, ta) {
+      return '<div><label class="f" for="p_' + k + '">' + label + "</label>" + (ta ? '<textarea id="p_' + k + '" placeholder="' + esc(ph) + '"' + dis + ">" + esc(r[k] || "") + "</textarea>"
+        : '<input type="text" id="p_' + k + '" value="' + esc(r[k] || "") + '" placeholder="' + esc(ph) + '"' + dis + ">") + "</div>";
+    };
+    p.innerHTML = '<div class="card"><h2>Review question and eligibility</h2>' + (lead ? "" : '<div class="msg warn">Only a lead can edit the protocol.</div>') +
+      '<div class="grid2">' + fld("title", "Review title", "") + '<div><label class="f" for="p_rr">Screening reviewers per record</label><select id="p_rr"' + dis + '><option value="2"' + (r.reviewers_required === 2 ? " selected" : "") + '>2 reviewers (dual, recommended)</option><option value="1"' + (r.reviewers_required === 1 ? " selected" : "") + ">1 reviewer</option></select></div></div>" +
+      '<h3>PICO</h3><div class="grid2">' + fld("population", "Population (P)", "e.g. Adults undergoing coronary angiography", true) + fld("intervention", "Intervention (I)", "e.g. High-dose statin before the procedure", true) +
+      fld("comparison", "Comparison (C)", "e.g. Placebo or no statin", true) + fld("outcome", "Outcome (O)", "e.g. Contrast-induced acute kidney injury within 72 h", true) + "</div>" +
+      '<h3>Eligibility criteria</h3><div class="grid2">' + fld("inclusion_criteria", "Inclusion criteria", "e.g. Randomised controlled trials; adults; any language", true) + fld("exclusion_criteria", "Exclusion criteria", "e.g. Animal studies; conference abstracts without data", true) + "</div>" +
+      '<p class="note">PICO words are highlighted in titles and abstracts during screening.</p>' +
+      (lead ? '<div class="row" style="justify-content:flex-end"><button class="btn pri" id="saveP">Save protocol</button></div>' : "") + "</div>";
+    if (!lead) return;
+    $("#saveP").addEventListener("click", async function () {
+      var b = this, upd = { reviewers_required: +$("#p_rr").value };
+      ["title", "population", "intervention", "comparison", "outcome", "inclusion_criteria", "exclusion_criteria"].forEach(function (k) { upd[k] = $("#p_" + k).value.trim() || null; });
+      if (!upd.title) return toast("The review needs a title.", "bad");
+      b.disabled = true;
+      var res = await sb.from("reviews").update(upd).eq("id", r.id).select("*").single();
+      b.disabled = false;
+      if (res.error) return toast(errText(res.error), "bad");
+      CUR.review = res.data; toast("Protocol saved.");
+      var h = $("h2", view); if (h) h.textContent = res.data.title;
+    });
+  }
+
+  /* ---------- Saving records ---------- */
+  async function saveRecords(source, query, hits, recs, filters, onProgress) {
+    var run = await sb.from("search_runs").insert({ review_id: CUR.review.id, source_db: source, query_text: query, hits: hits, imported: 0, filters: filters || {}, run_by: ME.id }).select("id").single();
+    if (run.error) throw run.error;
+    var done = 0, CH = 500;
+    for (var i = 0; i < recs.length; i += CH) {
+      var rows = recs.slice(i, i + CH).map(function (x) {
+        return { review_id: CUR.review.id, search_run_id: run.data.id, source_db: source, title: x.title.slice(0, 2000), authors: x.authors || null, journal: x.journal || null,
+          year: x.year && x.year >= 1800 && x.year <= 2200 ? x.year : null, abstract: x.abstract || null, doi: x.doi || null, pmid: x.pmid || null, external_id: x.external_id || null };
+      });
+      var ins = await sb.from("citations").insert(rows);
+      if (ins.error) { await sb.from("search_runs").update({ imported: done }).eq("id", run.data.id); throw ins.error; }
+      done += rows.length; if (onProgress) onProgress(done / recs.length);
+    }
+    var u = await sb.from("search_runs").update({ imported: done }).eq("id", run.data.id);
+    if (u.error) throw u.error;
+    return done;
+  }
+
+  /* ---------- Search ---------- */
+  var EU = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
+  function euParams() { return "&tool=" + encodeURIComponent(CONFIG.APP_NAME.replace(/\s+/g, "")) + "&email=" + encodeURIComponent(CONFIG.CONTACT_EMAIL); }
+  async function getJSON(url) { var r = await fetch(url); if (!r.ok) throw new Error("Search service replied " + r.status + ". Try again in a minute."); return r.json(); }
+  async function pubmedSearch(q, max, prog) {
+    var s = await getJSON(EU + "esearch.fcgi?db=pubmed&retmode=json&retmax=" + max + "&term=" + encodeURIComponent(q) + euParams());
+    var ids = (s.esearchresult && s.esearchresult.idlist) || [], count = +((s.esearchresult && s.esearchresult.count) || 0), out = [];
+    for (var i = 0; i < ids.length; i += 200) {
+      await sleep(400);
+      var r = await fetch(EU + "efetch.fcgi?db=pubmed&retmode=xml&id=" + ids.slice(i, i + 200).join(",") + euParams());
+      if (!r.ok) throw new Error("PubMed replied " + r.status + " while fetching abstracts.");
+      var doc = new DOMParser().parseFromString(await r.text(), "text/xml");
+      out = out.concat(Parsers.fromPubmedXml(doc)); prog(Math.min(1, (i + 200) / ids.length));
+    }
+    return { count: count, records: out };
+  }
+  async function openalexSearch(q, max, prog) {
+    var out = [], cursor = "*", count = 0;
+    var sel = "id,doi,title,display_name,publication_year,ids,authorships,primary_location,abstract_inverted_index";
+    while (cursor && out.length < max) {
+      var per = Math.min(200, max - out.length);
+      var j = await getJSON("https://api.openalex.org/works?search=" + encodeURIComponent(q) + "&per-page=" + per + "&cursor=" + encodeURIComponent(cursor) + "&select=" + sel + "&mailto=" + encodeURIComponent(CONFIG.CONTACT_EMAIL));
+      count = (j.meta && j.meta.count) || 0;
+      out = out.concat((j.results || []).map(Parsers.fromOpenAlex).filter(function (r) { return r.title; }));
+      cursor = j.meta && j.meta.next_cursor; prog(Math.min(1, out.length / Math.min(max, count || 1)));
+      if (!(j.results || []).length) break;
+      await sleep(150);
+    }
+    return { count: count, records: out };
+  }
+
+  function paneSearch(p) {
+    p.innerHTML = '<div class="card"><h2>Search free databases</h2>' +
+      '<div class="row"><div class="grow"><label class="f" for="sq">Search query</label><input type="search" id="sq" placeholder=\'e.g. (statin* OR atorvastatin OR rosuvastatin) AND "contrast-induced nephropathy"\'></div>' +
+      '<div><label class="f" for="smax">Fetch up to</label><select id="smax"><option>200</option><option selected>1000</option><option>2000</option><option>5000</option></select></div>' +
+      '<div><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="s_pm" checked> PubMed</label></div>' +
+      '<div><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="s_oa" checked> OpenAlex</label></div>' +
+      '<button class="btn pri" id="sgo">Search</button></div>' +
+      '<p class="note">PubMed accepts its full syntax (Boolean, MeSH terms, field tags such as [tiab]). OpenAlex uses plain keywords. Each database is searched separately and kept as its own entry in the search log (PRISMA-S).</p>' +
+      '<div id="sout"></div></div>';
+    var go = $("#sgo");
+    $("#sq").addEventListener("keydown", function (e) { if (e.key === "Enter") go.click(); });
+    go.addEventListener("click", async function () {
+      var q = $("#sq").value.trim(), max = +$("#smax").value, out = $("#sout");
+      if (!q) return toast("Type a search query first.", "warn");
+      var srcs = []; if ($("#s_pm").checked) srcs.push("pubmed"); if ($("#s_oa").checked) srcs.push("openalex");
+      if (!srcs.length) return toast("Tick at least one database.", "warn");
+      go.disabled = true; out.innerHTML = "";
+      var results = {};
+      for (var i = 0; i < srcs.length; i++) {
+        var s = srcs[i], box = document.createElement("div");
+        box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "OpenAlex") + ' <span class="note">searching…</span></h3><div class="progress"><div></div></div>';
+        out.appendChild(box);
+        var bar = $(".progress > div", box), prog = function (f) { bar.style.width = (f * 100).toFixed(0) + "%"; };
+        try {
+          var res = s === "pubmed" ? await pubmedSearch(q, max, prog) : await openalexSearch(q, max, prog);
+          results[s] = res; prog(1);
+          box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "OpenAlex") + ': ' + res.count.toLocaleString("en-IN") + ' results, ' + res.records.length.toLocaleString("en-IN") + " fetched</h3>" +
+            (res.count > res.records.length ? '<div class="msg warn">Only the first ' + res.records.length.toLocaleString("en-IN") + " of " + res.count.toLocaleString("en-IN") + " were fetched. Narrow the query or raise “Fetch up to”, so that no eligible study is missed.</div>" : "") +
+            '<div class="res">' + res.records.slice(0, 25).map(function (r) { return '<div class="r"><b>' + esc(r.title) + '</b><span class="note">' + esc([r.authors.split("; ").slice(0, 3).join(", "), r.journal, r.year].filter(Boolean).join(" · ")) + "</span></div>"; }).join("") +
+            (res.records.length > 25 ? '<div class="r note">… and ' + (res.records.length - 25).toLocaleString("en-IN") + " more</div>" : "") + "</div>" +
+            '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-imp="' + s + '"' + (res.records.length ? "" : " disabled") + ">Import " + res.records.length.toLocaleString("en-IN") + " records into this review</button></div>";
+        } catch (e) { box.innerHTML = '<h3>' + (s === "pubmed" ? "PubMed" : "OpenAlex") + '</h3><div class="msg bad">' + esc(errText(e)) + "</div>"; }
+      }
+      go.disabled = false;
+      $$("[data-imp]", out).forEach(function (b) {
+        b.addEventListener("click", async function () {
+          var s = b.dataset.imp, res = results[s]; b.disabled = true; b.textContent = "Importing…";
+          try {
+            var n = await saveRecords(s, q, res.count, res.records, { fetched: res.records.length }, function (f) { b.textContent = "Importing… " + Math.round(f * 100) + "%"; });
+            b.textContent = "Imported ✓"; toast(n.toLocaleString("en-IN") + " records imported from " + (s === "pubmed" ? "PubMed" : "OpenAlex") + ".");
+          } catch (e) { b.disabled = false; b.textContent = "Retry import"; toast(errText(e), "bad"); }
+        });
+      });
+    });
+  }
+
+  /* ---------- Import file ---------- */
+  function paneImport(p) {
+    p.innerHTML = '<div class="card"><h2>Import references from a file</h2>' +
+      '<div class="drop" id="drop" tabindex="0" role="button"><b>Drop a file here</b> or click to choose<br><span class="note">RIS (.ris — EndNote, Zotero, Mendeley, Scopus, Embase, Web of Science), PubMed MEDLINE (.nbib, .txt) or CSV (.csv)</span></div>' +
+      '<input type="file" id="fi" accept=".ris,.nbib,.txt,.csv,.tsv" class="hidden"><div id="fout"></div>' +
+      '<p class="note">The file is read in your browser. Only the reference details (title, authors, journal, year, abstract, DOI, PMID) are saved to the review.</p></div>';
+    var drop = $("#drop"), fi = $("#fi");
+    drop.addEventListener("click", function () { fi.click(); });
+    drop.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } });
+    ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+    ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+    drop.addEventListener("drop", function (e) { if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); });
+    fi.addEventListener("change", function () { if (fi.files[0]) handle(fi.files[0]); fi.value = ""; });
+    async function handle(file) {
+      var out = $("#fout");
+      if (file.size > 50 * 1024 * 1024) { out.innerHTML = '<div class="msg bad">This file is larger than 50 MB. Split it into smaller exports.</div>'; return; }
+      var text = await file.text(), kind = Parsers.detect(file.name, text), recs = [], info = "";
+      if (kind === "ris") recs = Parsers.parseRIS(text);
+      else if (kind === "nbib") recs = Parsers.parseNBIB(text);
+      else if (kind === "csv") { var c = Parsers.parseCSV(text); if (c.error) { out.innerHTML = '<div class="msg bad">' + esc(c.error) + "</div>"; return; } recs = c.records; info = "Columns used: " + Object.keys(c.mapping).map(function (k) { return k + " ← “" + c.mapping[k] + "”"; }).join(", "); }
+      else { out.innerHTML = '<div class="msg bad">This file type was not recognised. Use .ris, .nbib or .csv.</div>'; return; }
+      if (!recs.length) { out.innerHTML = '<div class="msg bad">No references with a title were found in “' + esc(file.name) + "”.</div>"; return; }
+      var src = "file_" + kind, withAbs = recs.filter(function (r) { return r.abstract; }).length, withDoi = recs.filter(function (r) { return r.doi; }).length;
+      out.innerHTML = '<h3>' + esc(file.name) + ": " + recs.length.toLocaleString("en-IN") + " references found</h3>" +
+        '<p class="note">' + withAbs.toLocaleString("en-IN") + " with abstract · " + withDoi.toLocaleString("en-IN") + " with DOI" + (info ? "<br>" + esc(info) : "") + "</p>" +
+        '<div class="row"><div class="grow"><label class="f" for="fdb">Which database did this file come from? (for the PRISMA search log)</label><input type="text" id="fdb" placeholder="e.g. Embase via Ovid, Cochrane CENTRAL, Scopus"></div><div class="grow"><label class="f" for="fq">Search strategy used (optional)</label><input type="text" id="fq" placeholder="Paste the search string"></div></div>' +
+        '<div class="res">' + recs.slice(0, 20).map(function (r) { return '<div class="r"><b>' + esc(r.title) + '</b><span class="note">' + esc([r.authors.split("; ").slice(0, 3).join(", "), r.journal, r.year].filter(Boolean).join(" · ")) + "</span></div>"; }).join("") +
+        (recs.length > 20 ? '<div class="r note">… and ' + (recs.length - 20).toLocaleString("en-IN") + " more</div>" : "") + "</div>" +
+        '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" id="fimp">Import ' + recs.length.toLocaleString("en-IN") + " references</button></div>";
+      $("#fimp").addEventListener("click", async function () {
+        var b = this, dbn = $("#fdb").value.trim(); b.disabled = true;
+        try {
+          var n = await saveRecords(src, ($("#fq").value.trim() || "") + (dbn ? " [" + dbn + "]" : "") + " — file: " + file.name, recs.length, recs, { file: file.name, database: dbn || null }, function (f) { b.textContent = "Importing… " + Math.round(f * 100) + "%"; });
+          b.textContent = "Imported ✓"; toast(n.toLocaleString("en-IN") + " references imported.");
+        } catch (e) { b.disabled = false; b.textContent = "Retry import"; toast(errText(e), "bad"); }
+      });
+    }
+  }
+
+  /* ---------- Records & search log ---------- */
+  var SRC = { pubmed: "PubMed", openalex: "OpenAlex", europepmc: "Europe PMC", crossref: "Crossref", file_ris: "RIS file", file_nbib: "PubMed file", file_csv: "CSV file", other: "Other" };
+  async function paneRecords(p) {
+    p.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
+    var id = CUR.review.id;
+    var runs = await sb.from("search_runs").select("id, source_db, query_text, hits, imported, run_at, run_by").eq("review_id", id).order("run_at", { ascending: false });
+    var tot = await sb.from("citations").select("id", { count: "exact", head: true }).eq("review_id", id);
+    var recent = await sb.from("citations").select("title, authors, journal, year, source_db, doi, pmid").eq("review_id", id).order("created_at", { ascending: false }).limit(50);
+    var err = runs.error || tot.error || recent.error;
+    if (err) { p.innerHTML = '<div class="card"><div class="msg bad">' + esc(errText(err)) + "</div></div>"; return; }
+    var bySrc = {}; runs.data.forEach(function (r) { bySrc[r.source_db] = (bySrc[r.source_db] || 0) + r.imported; });
+    var lead = CUR.role === "lead";
+    var h = '<div class="card"><h2>Records identified</h2><div class="kpis"><div class="kpi"><div class="v">' + (tot.count || 0).toLocaleString("en-IN") + '</div><div class="k">Total records</div></div>' +
+      Object.keys(bySrc).map(function (s) { return '<div class="kpi"><div class="v">' + bySrc[s].toLocaleString("en-IN") + '</div><div class="k">' + esc(SRC[s] || s) + "</div></div>"; }).join("") + "</div>" +
+      '<p class="note">Duplicates are found and removed in Stage 2 (Deduplicate &amp; Screen).</p></div>';
+    h += '<div class="card"><h2>Search log (PRISMA-S)</h2>' + (runs.data.length ? '<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Source</th><th>Query / file</th><th>Results</th><th>Imported</th>' + (lead ? "<th></th>" : "") + "</tr></thead><tbody>" +
+      runs.data.map(function (r) { return "<tr><td>" + fmtDate(r.run_at) + "</td><td>" + esc(SRC[r.source_db] || r.source_db) + "</td><td>" + esc(r.query_text || "") + "</td><td>" + (r.hits == null ? "–" : r.hits.toLocaleString("en-IN")) + "</td><td>" + r.imported.toLocaleString("en-IN") + "</td>" +
+        (lead ? '<td><button class="btn sm danger" data-del="' + r.id + '">Remove</button></td>' : "") + "</tr>"; }).join("") + "</tbody></table></div>" : '<p class="note">No searches or imports yet.</p>') + "</div>";
+    h += '<div class="card"><h2>Latest records</h2>' + (recent.data.length ? '<div class="scroll"><table class="t"><thead><tr><th>Title</th><th>Year</th><th>Journal</th><th>Source</th><th>IDs</th></tr></thead><tbody>' +
+      recent.data.map(function (c) { return "<tr><td>" + esc(c.title) + '<div class="note">' + esc((c.authors || "").split("; ").slice(0, 3).join(", ")) + "</div></td><td>" + (c.year || "") + "</td><td>" + esc(c.journal || "") + "</td><td>" + esc(SRC[c.source_db] || c.source_db) + '</td><td class="note">' + esc([c.pmid ? "PMID " + c.pmid : "", c.doi ? "DOI " + c.doi : ""].filter(Boolean).join(" · ")) + "</td></tr>"; }).join("") +
+      "</tbody></table></div>" + (tot.count > 50 ? '<p class="note">Showing the 50 most recent of ' + tot.count.toLocaleString("en-IN") + ".</p>" : "") : '<p class="note">No records yet. Use <b>Search databases</b> or <b>Import file</b>.</p>') + "</div>";
+    p.innerHTML = h;
+    $$("[data-del]", p).forEach(function (b) {
+      b.addEventListener("click", async function () {
+        if (!confirm("Remove this search/import and all records that came from it? Screening votes on those records are also removed. This cannot be undone.")) return;
+        b.disabled = true;
+        var d1 = await sb.from("citations").delete().eq("search_run_id", b.dataset.del);
+        var d2 = d1.error ? d1 : await sb.from("search_runs").delete().eq("id", b.dataset.del);
+        if (d2.error) { b.disabled = false; return toast(errText(d2.error), "bad"); }
+        toast("Removed."); paneRecords(p);
+      });
+    });
+  }
+
+  /* ---------- Team ---------- */
+  async function paneTeam(p) {
+    p.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
+    var id = CUR.review.id, lead = CUR.role === "lead";
+    var m = await sb.from("review_members").select("user_id, role, added_at").eq("review_id", id).order("added_at");
+    if (m.error) { p.innerHTML = '<div class="card"><div class="msg bad">' + esc(errText(m.error)) + "</div></div>"; return; }
+    var pr = await sb.from("profiles").select("id, email, full_name").in("id", m.data.map(function (x) { return x.user_id; }));
+    var who = {}; (pr.data || []).forEach(function (x) { who[x.id] = x; });
+    var inv = lead ? await sb.from("invitations").select("id, email, role, status, token, created_at").eq("review_id", id).order("created_at", { ascending: false }) : { data: [] };
+    var h = '<div class="card"><h2>Team</h2><div class="scroll"><table class="t"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th>' + (lead ? "<th></th>" : "") + "</tr></thead><tbody>" +
+      m.data.map(function (x) { var w = who[x.user_id] || {}; return "<tr><td>" + esc(w.full_name || "—") + (x.user_id === ME.id ? ' <span class="pill">you</span>' : "") + "</td><td>" + esc(w.email || "") + "</td><td>" +
+        (lead && x.user_id !== ME.id ? '<select data-role="' + x.user_id + '"><option value="reviewer"' + (x.role === "reviewer" ? " selected" : "") + '>Reviewer</option><option value="lead"' + (x.role === "lead" ? " selected" : "") + ">Lead</option></select>" : (x.role === "lead" ? "Lead" : "Reviewer")) +
+        "</td><td>" + fmtDate(x.added_at) + "</td>" + (lead ? "<td>" + (x.user_id !== ME.id ? '<button class="btn sm danger" data-rm="' + x.user_id + '">Remove</button>' : "") + "</td>" : "") + "</tr>"; }).join("") + "</tbody></table></div>" +
+      (!lead ? '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn danger" id="leave">Leave this review</button></div>' : "") + "</div>";
+    if (lead) {
+      h += '<div class="card"><h2>Invite a co-reviewer</h2><form id="invf" class="row"><div class="grow"><label class="f" for="ie">Email address</label><input type="email" id="ie" required placeholder="colleague@example.com"></div><div><label class="f" for="ir">Role</label><select id="ir"><option value="reviewer">Reviewer</option><option value="lead">Lead</option></select></div><button class="btn pri" type="submit">Create invitation</button></form>' +
+        '<p class="note">Copy the invitation link and send it by email or WhatsApp. Your colleague must sign in with the same email address. (Automatic invitation emails come in a later step.)</p>' +
+        (inv.data.length ? '<div class="scroll"><table class="t"><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Sent</th><th></th></tr></thead><tbody>' +
+          inv.data.map(function (x) { return "<tr><td>" + esc(x.email) + "</td><td>" + (x.role === "lead" ? "Lead" : "Reviewer") + '</td><td><span class="pill ' + (x.status === "accepted" ? "acc" : "") + '">' + x.status + "</span></td><td>" + fmtDate(x.created_at) + "</td><td>" +
+            (x.status === "pending" ? '<button class="btn sm" data-copy="' + x.token + '">Copy link</button> <button class="btn sm danger" data-rev="' + x.id + '">Revoke</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "") + "</div>";
+    }
+    p.innerHTML = h;
+    var reload = function () { paneTeam(p); };
+    if (lead) {
+      $("#invf").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var email = $("#ie").value.trim().toLowerCase();
+        var r = await sb.from("invitations").insert({ review_id: id, email: email, role: $("#ir").value, invited_by: ME.id }).select("token").single();
+        if (r.error) return toast(/invitations_one_pending|duplicate/i.test(errText(r.error)) ? "There is already a pending invitation for that email." : errText(r.error), "bad");
+        copyLink(r.data.token); reload();
+      });
+      $$("[data-copy]", p).forEach(function (b) { b.addEventListener("click", function () { copyLink(b.dataset.copy); }); });
+      $$("[data-rev]", p).forEach(function (b) { b.addEventListener("click", async function () { var r = await sb.from("invitations").update({ status: "revoked" }).eq("id", b.dataset.rev); if (r.error) return toast(errText(r.error), "bad"); reload(); }); });
+      $$("[data-role]", p).forEach(function (s) { s.addEventListener("change", async function () { var r = await sb.from("review_members").update({ role: s.value }).eq("review_id", id).eq("user_id", s.dataset.role); if (r.error) { toast(errText(r.error), "bad"); } else toast("Role updated."); reload(); }); });
+      $$("[data-rm]", p).forEach(function (b) { b.addEventListener("click", async function () { if (!confirm("Remove this person from the review? Their screening votes stay in the record.")) return; var r = await sb.from("review_members").delete().eq("review_id", id).eq("user_id", b.dataset.rm); if (r.error) return toast(errText(r.error), "bad"); reload(); }); });
+    } else {
+      $("#leave").addEventListener("click", async function () { if (!confirm("Leave this review? You will need a new invitation to rejoin.")) return; var r = await sb.from("review_members").delete().eq("review_id", id).eq("user_id", ME.id); if (r.error) return toast(errText(r.error), "bad"); CUR = { review: null, role: null }; location.hash = "#/reviews"; });
+    }
+  }
+  function copyLink(token) {
+    var link = HOME + "#/invite/" + token;
+    var done = function () { toast("Invitation link copied. Paste it into an email or WhatsApp message."); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(done, function () { prompt("Copy this invitation link:", link); });
+    else prompt("Copy this invitation link:", link);
+  }
+})();
+</script>
+</body>
+</html>
